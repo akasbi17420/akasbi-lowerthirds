@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="{{ author }}">
+<title>Akasbi LowerThirds</title>
+<link rel="stylesheet" href="/static/ui.css">
+<style>
+  :root{--accent:#0f7a5a;--accent2:#c9a44c}
+  .sugg{display:none;background:rgba(201,164,76,.12);border:1px solid var(--accent2);border-radius:12px;padding:12px;margin-bottom:12px}
+  .sugg b{font-size:17px}
+  .onair{padding:10px 12px;border-radius:10px;background:var(--panel2);margin:10px 0;font-weight:600}
+  .onair.on{background:rgba(47,180,120,.13);color:var(--ok)}
+  .quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+  .qbtn{text-align:start;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;cursor:pointer;color:var(--txt)}
+  .qbtn:hover{border-color:var(--accent)}.qbtn.cur{border-color:var(--ok);background:rgba(47,180,120,.1)}
+  .qbtn small{display:block;color:var(--mut);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .colors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .colors input{height:38px;padding:2px}
+  .preview{margin-top:12px;border-radius:10px;overflow:hidden;background:linear-gradient(135deg,#3a4150,#1a1e26);aspect-ratio:16/9;position:relative}
+  .preview iframe{position:absolute;inset:0;width:1920px;height:1080px;border:0;transform-origin:0 0}
+  code{background:var(--bg);padding:3px 6px;border-radius:6px;direction:ltr;display:inline-block}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="row1">
+      <div class="brand"><div class="logo">LT</div><div><b>Akasbi LowerThirds</b><small data-i18n="tagline"></small></div></div>
+      <div class="pills"><span id="pObs" class="pill"></span></div>
+      <select id="langSel" class="lang fit" onchange="L10N.set(this.value)">
+        <option value="ar">العربية</option><option value="fr">Français</option><option value="en">English</option>
+      </select>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="live" data-i18n="tab_live"></button>
+      <button class="tab" data-tab="speakers" data-i18n="tab_speakers"></button>
+      <button class="tab" data-tab="settings" data-i18n="tab_settings"></button>
+      <button class="tab" data-tab="log" data-i18n="tab_log"></button>
+    </nav>
+  </header>
+
+  <!-- ===================== CONTROL ===================== -->
+  <section class="view active" id="view-live">
+    <div class="sugg" id="sugg">
+      <div><span data-i18n="sug"></span> <b id="sName"></b> <span class="hint" id="sNew" data-i18n="sug_new"></span></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn ok" onclick="api('/api/show',{suggested:true}).then(poll)" data-i18n="show_it"></button>
+        <button class="btn" onclick="api('/api/dismiss',{}).then(poll)" data-i18n="ignore"></button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="onair" id="onair"></div>
+      <div class="row">
+        <button class="btn primary" onclick="api('/api/show',{next:true}).then(poll)" data-i18n="next"></button>
+        <button class="btn" onclick="readNow()" data-i18n="read_now"></button>
+        <button class="btn danger" onclick="api('/api/hide',{}).then(poll)" data-i18n="hide"></button>
+      </div>
+      <div class="msg" id="liveMsg"></div>
+      <div class="hint" id="det"></div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="quick"></h2>
+      <div class="quick" id="quick"></div>
+    </div>
+  </section>
+
+  <!-- ===================== SPEAKERS ===================== -->
+  <section class="view" id="view-speakers">
+    <div class="card">
+      <div class="row">
+        <button class="btn primary" onclick="$('files').click()" data-i18n="from_prog"></button>
+        <button class="btn fit" onclick="fromVideo()" data-i18n="from_video"></button>
+        <button class="btn fit" onclick="SP.push({name:'',role:'',talk:'',time:''});renderList()" data-i18n="add"></button>
+      </div>
+      <input type="file" id="files" accept="application/pdf,image/*" multiple hidden onchange="fromFiles(this.files)">
+      <div class="row" id="mediaRow" style="display:none;margin-top:8px">
+        <select id="mediaSel"></select><button class="btn fit ok" onclick="runVideo()">▶</button></div>
+      <div class="msg" id="spMsg"></div>
+      <div class="hint" id="spCount"></div>
+      <div id="list"></div>
+      <button class="btn primary big" style="margin-top:8px" onclick="saveList()" data-i18n="save_list"></button>
+    </div>
+  </section>
+
+  <!-- ===================== SETTINGS ===================== -->
+  <section class="view" id="view-settings">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2 data-i18n="sec_display"></h2>
+          <label data-i18n="seconds"></label><input id="secs" type="number" min="0">
+          <label data-i18n="position"></label>
+          <select id="pos"><option value="auto" data-i18n="pos_auto"></option><option value="left" data-i18n="pos_left"></option><option value="right" data-i18n="pos_right"></option></select>
+          <div class="colors">
+            <div><label data-i18n="c_main"></label><input type="color" id="cMain"></div>
+            <div><label data-i18n="c_accent"></label><input type="color" id="cAcc"></div>
+            <div><label data-i18n="c_text"></label><input type="color" id="cTxt"></div>
+          </div>
+          <div class="preview" id="pv"><iframe id="pvf" src="/lower?demo=1" scrolling="no"></iframe></div>
+          <button class="btn" style="margin-top:10px;width:100%" onclick="install()" data-i18n="install"></button>
+          <div class="msg" id="insMsg"></div>
+          <div class="hint" style="margin-top:6px"><span data-i18n="overlay_url"></span> <code>http://127.0.0.1:{{ port }}/lower</code></div>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <h2 data-i18n="sec_ai"></h2>
+          <label data-i18n="gemini_key"></label><input id="gmKey" type="password">
+          <label data-i18n="model_auto"></label><input id="gmModel">
+          <label class="chk"><input type="checkbox" id="auto"><span data-i18n="auto"></span></label>
+          <label class="chk"><input type="checkbox" id="onlyLive"><span data-i18n="only_live"></span></label>
+        </div>
+        <div class="card">
+          <h2 data-i18n="sec_obs"></h2>
+          <div class="row"><div><label data-i18n="host"></label><input id="obsHost"></div>
+            <div class="fit" style="width:110px"><label data-i18n="port"></label><input id="obsPort"></div></div>
+          <label data-i18n="obs_pw"></label><input id="obsPass" type="password">
+          <button class="btn" style="margin-top:8px" onclick="testObs()" data-i18n="test"></button>
+          <div class="msg" id="obsMsg"></div>
+        </div>
+      </div>
+    </div>
+    <button class="btn primary big" onclick="saveCfg(true)" data-i18n="save"></button>
+    <div class="msg" id="cfgMsg"></div>
+  </section>
+
+  <section class="view" id="view-log"><div class="card"><div id="log"></div></div></section>
+
+  <footer><span data-i18n="footer"></span> <b>{{ author }}</b> · Akasbi LowerThirds v{{ version }} · MIT</footer>
+</div>
+
+<script src="/static/strings.js"></script>
+<script src="/static/ui.js"></script>
+<script>
+let CFG = null, SP = [], LAST = null;
+
+async function loadCfg(){
+  CFG = await api('/api/config'); L10N.init(CFG.ui_lang); SP = CFG.speakers || [];
+  $('secs').value = CFG.seconds; $('pos').value = CFG.position;
+  $('cMain').value = CFG.colors.main; $('cAcc').value = CFG.colors.accent; $('cTxt').value = CFG.colors.text;
+  $('gmKey').value = CFG.gemini.api_key; $('gmModel').value = CFG.gemini.model;
+  $('auto').checked = CFG.auto_detect; $('onlyLive').checked = CFG.only_live;
+  $('obsHost').value = CFG.obs.host; $('obsPort').value = CFG.obs.port; $('obsPass').value = CFG.obs.password;
+  renderList(); renderQuick(); scalePreview();
+}
+function collect(){
+  CFG.seconds = +$('secs').value || 0; CFG.position = $('pos').value;
+  CFG.colors = {main: $('cMain').value, accent: $('cAcc').value, text: $('cTxt').value};
+  CFG.gemini = {api_key: $('gmKey').value.trim(), model: $('gmModel').value.trim()};
+  CFG.auto_detect = $('auto').checked; CFG.only_live = $('onlyLive').checked;
+  CFG.obs = {host: $('obsHost').value.trim(), port: +$('obsPort').value || 4455, password: $('obsPass').value};
+  CFG.ui_lang = L10N.lang;
+}
+async function saveCfg(show){ collect(); const {speakers, ...rest} = CFG; await api('/api/config', rest); if(show) msg($('cfgMsg'), true, t('saved')); }
+['secs','pos','cMain','cAcc','cTxt','auto','onlyLive'].forEach(id => $(id).addEventListener('change', () => saveCfg()));
+async function testObs(){ await saveCfg(); const r = await api('/api/test', {}); msg($('obsMsg'), r.ok, r.msg); }
+async function install(){ await saveCfg(); const r = await api('/api/install', {}); msg($('insMsg'), r.ok, t('installed', {n: r.added})); }
+function scalePreview(){ const w = $('pv').clientWidth; if(w) $('pvf').style.transform = `scale(${w/1920})`; }
+try{ new ResizeObserver(scalePreview).observe($('pv')); }catch(e){ window.addEventListener('resize', scalePreview); }
+
+/* speakers list */
+function renderList(){
+  $('spCount').textContent = t('count', {n: SP.length});
+  $('list').innerHTML = SP.map((s, i) => `
+    <div class="item">
+      <div class="row"><input placeholder="${t('name')}" value="${esc(s.name)}" oninput="SP[${i}].name=this.value">
+        <button class="btn fit" title="▶" onclick="saveList().then(()=>api('/api/show',{index:${i}})).then(poll)">▶</button>
+        <button class="btn fit" onclick="SP.splice(${i},1);renderList()">🗑</button></div>
+      <input placeholder="${t('role')}" style="margin-top:6px" value="${esc(s.role)}" oninput="SP[${i}].role=this.value">
+      <input placeholder="${t('talk')}" style="margin-top:6px" value="${esc(s.talk)}" oninput="SP[${i}].talk=this.value">
+      ${s.time ? `<div class="hint">🕒 ${esc(s.time)}</div>` : ''}
+    </div>`).join('');
+}
+async function saveList(){ await api('/api/config', {speakers: SP}); renderQuick(); msg($('spMsg'), true, t('saved')); }
+function renderQuick(){
+  $('quick').innerHTML = SP.length ? SP.map((s, i) => `<button class="qbtn" id="q${i}" onclick="api('/api/show',{index:${i}}).then(poll)">
+    ${esc(s.name)}<small>${esc(s.role || s.talk || '')}</small></button>`).join('') : `<div class="hint">${t('empty_list')}</div>`;
+}
+async function fromFiles(files){
+  if(!files || !files.length) return;
+  msg($('spMsg'), true, t('prog_reading', {n: files.length}));
+  const fd = new FormData(); for(const f of files) fd.append('files', f);
+  const r = await fetch('/api/speakers/from_files', {method: 'POST', body: fd}).then(r => r.json());
+  $('files').value = '';
+  if(!r.ok){ msg($('spMsg'), false, t('fallback') + (r.error ? ' (' + r.error + ')' : '')); $('auto').checked = true; return; }
+  SP = r.speakers; renderList(); renderQuick(); msg($('spMsg'), true, t('found', {n: SP.length}));
+}
+async function fromVideo(){
+  const r = await api('/api/media'); $('mediaSel').innerHTML = r.media.map(m => `<option>${esc(m)}</option>`).join('');
+  $('mediaRow').style.display = r.media.length ? 'flex' : 'none'; msg($('spMsg'), r.media.length > 0, t('choose_media'));
+}
+async function runVideo(){
+  msg($('spMsg'), true, t('video_reading'));
+  const r = await api('/api/speakers/from_video', {media: $('mediaSel').value, samples: 6});
+  if(!r.ok) return msg($('spMsg'), false, r.error);
+  SP = r.speakers; renderList(); renderQuick(); msg($('spMsg'), true, t('found', {n: SP.length}));
+}
+async function readNow(){ msg($('liveMsg'), true, t('reading_card'));
+  const r = await api('/api/detect', {}); msg($('liveMsg'), r.ok && r.name, r.ok ? (r.name || t('no_card')) : r.error); poll(); }
+window.onLangChange = () => { renderList(); renderQuick(); poll(); };
+
+/* status */
+async function poll(){
+  let s; try{ s = await api('/api/status'); }catch(e){ return; }
+  watchBoot(s.boot); LAST = s;
+  $('pObs').className = 'pill ' + (s.obs.connected ? 'on' : ''); $('pObs').textContent = s.obs.connected ? t('obs_on') : t('obs_off');
+  $('onair').className = 'onair ' + (s.lt.visible ? 'on' : ''); $('onair').textContent = s.lt.visible ? '🟢 ' + t('on_air', {name: s.lt.name}) : t('nothing');
+  document.querySelectorAll('.qbtn').forEach((b, i) => b.classList.toggle('cur', s.lt.visible && s.lt.index === i));
+  const g = s.suggestion; $('sugg').style.display = g.index === null ? 'none' : 'block';
+  $('sName').textContent = g.name; $('sNew').style.display = g.index === -1 ? 'inline' : 'none';
+  $('det').textContent = t('det_' + s.detector) + (g.busy ? ' — ' + t('reading_card') : '');
+  if(JSON.stringify(s.speakers) !== JSON.stringify(SP) && document.activeElement.tagName !== 'INPUT'){ SP = s.speakers; renderList(); renderQuick(); }
+  const L = $('log'), end = L.scrollTop + L.clientHeight >= L.scrollHeight - 5;
+  L.textContent = s.log.join('\n'); if(end) L.scrollTop = L.scrollHeight;
+}
+loadCfg().then(poll); setInterval(poll, 1500);
+</script>
+</body>
+</html>

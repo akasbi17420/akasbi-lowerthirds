@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<title>Akasbi LowerThirds</title>
+<!-- Akasbi LowerThirds overlay · © Mouhssine Akasbi · MIT -->
+<style>
+  :root{--main:#0f4d3a;--accent:#c9a44c;--text:#fff}
+  html,body{margin:0;width:1920px;height:1080px;background:transparent;overflow:hidden;
+    font-family:"Tajawal","Segoe UI","Noto Sans Arabic",Tahoma,sans-serif}
+  .lt{position:absolute;bottom:110px;display:flex;align-items:stretch;
+      filter:drop-shadow(0 8px 24px rgba(0,0,0,.35))}
+  .lt.ltr{left:110px;flex-direction:row}
+  .lt.rtl{right:110px;flex-direction:row-reverse}
+  .bar{width:12px;background:var(--accent);transform:scaleY(0);transform-origin:bottom;
+       transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+  .body{overflow:hidden;max-width:0;transition:max-width .7s cubic-bezier(.2,.8,.2,1) .2s}
+  .panel{background:var(--main);color:var(--text);padding:22px 44px 18px;white-space:nowrap}
+  .name{font-size:56px;font-weight:800;line-height:1.15;letter-spacing:.3px}
+  .role{font-size:30px;opacity:.9;margin-top:6px;color:var(--accent);font-weight:600}
+  .talk{background:var(--accent);color:var(--main);font-size:27px;font-weight:700;
+        padding:10px 44px;white-space:nowrap;max-width:1500px;overflow:hidden;text-overflow:ellipsis}
+  .talk:empty,.role:empty{display:none}
+  .lt.show .bar{transform:scaleY(1)}
+  .lt.show .body{max-width:1600px}
+  .lt.hide .body{max-width:0;transition-delay:0s;transition-duration:.45s}
+  .lt.hide .bar{transform:scaleY(0);transition-delay:.4s}
+  .rtl .panel,.rtl .talk{text-align:right}
+  .ltr .panel,.ltr .talk{text-align:left}
+</style>
+</head>
+<body>
+<div class="lt ltr" id="lt">
+  <div class="bar"></div>
+  <div class="body">
+    <div class="panel"><div class="name" id="n"></div><div class="role" id="r"></div></div>
+    <div class="talk" id="t"></div>
+  </div>
+</div>
+<script>
+const lt=document.getElementById('lt');
+let seq=-1;
+const DEMO=new URLSearchParams(location.search).has('demo');
+const isAr=s=>/[\u0600-\u06FF]/.test(s||'');
+async function tick(){
+  try{
+    const s=await fetch('/api/state',{cache:'no-store'}).then(r=>r.json());
+    const c=s.colors||{};
+    for(const k of ['main','accent','text']) if(c[k]) document.documentElement.style.setProperty('--'+k,c[k]);
+    if(DEMO){ s.visible=true; s.seq='demo'+JSON.stringify(c)+(s.position||'');
+      if(!s.name){ s.name='د. اسم المتدخل'; s.role='الصفة — المؤسسة'; s.talk='عنوان المداخلة'; } }
+    if(s.seq!==seq){
+      seq=s.seq;
+      if(s.visible){
+        const side = s.position==='left' ? 'ltr' : s.position==='right' ? 'rtl' : (isAr(s.name)?'rtl':'ltr');
+        lt.className='lt '+side;
+        document.getElementById('n').textContent=s.name;
+        document.getElementById('r').textContent=s.role||'';
+        document.getElementById('t').textContent=s.talk||'';
+        for(const id of ['n','r','t']){ const e=document.getElementById(id); e.dir=isAr(e.textContent)?'rtl':'ltr'; }
+        void lt.offsetWidth; lt.classList.add('show');
+      }else if(lt.classList.contains('show')){
+        lt.classList.remove('show'); lt.classList.add('hide');
+      }
+    }
+  }catch(e){}
+  setTimeout(tick,400);
+}
+tick();
+</script>
+</body>
+</html>
